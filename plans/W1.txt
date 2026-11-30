@@ -1,0 +1,24 @@
+-- W1 (WHERE): Không bọc cột có index trong hàm
+
+-- CHẬM (157.7 ms)
+SELECT a.title_id, a.title
+FROM title_akas a
+WHERE upper(a.region) = 'VN';
+
+Gather  (cost=1000.00..46513.00 rows=13500 width=29) (actual rows=3483 loops=1)
+  Workers Planned: 2
+  Workers Launched: 2
+  ->  Parallel Seq Scan on title_akas a  (cost=0.00..44163.00 rows=5625 width=29) (actual rows=1161 loops=3)
+        Filter: (upper((region)::text) = 'VN'::text)
+        Rows Removed by Filter: 898839
+
+-- NHANH (3.6 ms)
+SELECT a.title_id, a.title
+FROM title_akas a
+WHERE a.region = 'VN';
+
+Bitmap Heap Scan on title_akas a  (cost=45.72..10418.38 rows=3780 width=29) (actual rows=3483 loops=1)
+  Recheck Cond: ((region)::text = 'VN'::text)
+  Heap Blocks: exact=3292
+  ->  Bitmap Index Scan on idx_akas_region  (cost=0.00..44.78 rows=3780 width=0) (actual rows=3483 loops=1)
+        Index Cond: ((region)::text = 'VN'::text)

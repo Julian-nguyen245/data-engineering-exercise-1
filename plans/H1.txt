@@ -1,0 +1,50 @@
+-- H1 (HAVING): Điều kiện không cần hàm gộp: để planner lọc trước khi gộp
+
+-- CHẬM (742.2 ms)
+SELECT b.tconst, b.primary_title, count(*) AS n_akas
+FROM title_basics b
+JOIN title_akas a ON a.title_id = b.tconst
+GROUP BY b.tconst
+HAVING max(b.title_type) = 'movie' AND max(b.start_year) = 1995;
+
+GroupAggregate  (cost=0.86..202405.89 rows=68 width=38) (actual rows=3087 loops=1)
+  Group Key: b.tconst
+  Filter: ((max((b.title_type)::text) = 'movie'::text) AND (max(b.start_year) = 1995))
+  Rows Removed by Filter: 417281
+  ->  Merge Join  (cost=0.86..134905.89 rows=2700000 width=40) (actual rows=2700000 loops=1)
+        Merge Cond: ((b.tconst)::text = (a.title_id)::text)
+        ->  Index Scan using title_basics_pkey on title_basics b  (cost=0.43..113991.49 rows=2700000 width=40) (actual rows=420369 loops=1)
+        ->  Index Only Scan using title_akas_pkey on title_akas a  (cost=0.43..82233.37 rows=2700000 width=10) (actual rows=2700000 loops=1)
+              Heap Fetches: 100
+JIT:
+  Functions: 9
+  Options: Inlining false, Optimization false, Expressions true, Deforming true
+
+-- NHANH (24.5 ms)
+SELECT b.tconst, b.primary_title, count(*) AS n_akas
+FROM title_basics b
+JOIN title_akas a ON a.title_id = b.tconst
+GROUP BY b.tconst
+HAVING b.title_type = 'movie' AND b.start_year = 1995;
+
+Finalize GroupAggregate  (cost=17225.96..17630.57 rows=3440 width=38) (actual rows=3087 loops=1)
+  Group Key: b.tconst
+  ->  Gather Merge  (cost=17225.96..17581.84 rows=2866 width=38) (actual rows=3087 loops=1)
+        Workers Planned: 2
+        Workers Launched: 2
+        ->  Partial GroupAggregate  (cost=16225.93..16251.01 rows=1433 width=38) (actual rows=1029 loops=3)
+              Group Key: b.tconst
+              ->  Sort  (cost=16225.93..16229.51 rows=1433 width=30) (actual rows=10001 loops=3)
+                    Sort Key: b.tconst
+                    Sort Method: quicksort  Memory: 2332kB
+                    Worker 0:  Sort Method: quicksort  Memory: 44kB
+                    Worker 1:  Sort Method: quicksort  Memory: 44kB
+                    ->  Nested Loop  (cost=48.12..16150.81 rows=1433 width=30) (actual rows=10001 loops=3)
+                          ->  Parallel Bitmap Heap Scan on title_basics b  (cost=47.69..9992.78 rows=1433 width=30) (actual rows=1142 loops=3)
+                                Recheck Cond: (((title_type)::text = 'movie'::text) AND (start_year = 1995))
+                                Heap Blocks: exact=1170
+                                ->  Bitmap Index Scan on idx_basics_type_year  (cost=0.00..46.83 rows=3440 width=0) (actual rows=3426 loops=1)
+                                      Index Cond: (((title_type)::text = 'movie'::text) AND (start_year = 1995))
+                          ->  Index Only Scan using title_akas_pkey on title_akas a  (cost=0.43..4.15 rows=15 width=10) (actual rows=9 loops=3426)
+                                Index Cond: (title_id = (b.tconst)::text)
+                                Heap Fetches: 73

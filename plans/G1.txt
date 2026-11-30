@@ -1,0 +1,36 @@
+-- G1 (GROUP BY): Gom nhóm theo khóa, không thêm cột text thừa
+
+-- CHẬM (1622.1 ms)
+SELECT a.title_id, b.primary_title, b.start_year, count(*) AS n_akas
+FROM title_akas a
+JOIN title_basics b ON b.tconst = a.title_id
+GROUP BY b.primary_title, b.start_year, a.title_id;
+
+HashAggregate  (cost=363562.14..427476.20 rows=2700000 width=40) (actual rows=420368 loops=1)
+  Group Key: b.primary_title, b.start_year, a.title_id
+  Planned Partitions: 64  Batches: 65  Memory Usage: 8465kB  Disk Usage: 126600kB
+  ->  Merge Join  (cost=0.86..134905.89 rows=2700000 width=32) (actual rows=2700000 loops=1)
+        Merge Cond: ((a.title_id)::text = (b.tconst)::text)
+        ->  Index Only Scan using title_akas_pkey on title_akas a  (cost=0.43..82233.37 rows=2700000 width=10) (actual rows=2700000 loops=1)
+              Heap Fetches: 100
+        ->  Index Scan using title_basics_pkey on title_basics b  (cost=0.43..113991.49 rows=2700000 width=32) (actual rows=420368 loops=1)
+JIT:
+  Functions: 11
+  Options: Inlining false, Optimization false, Expressions true, Deforming true
+
+-- NHANH (875.9 ms)
+SELECT a.title_id, b.primary_title, b.start_year, count(*) AS n_akas
+FROM title_akas a
+JOIN title_basics b ON b.tconst = a.title_id
+GROUP BY a.title_id, b.tconst;
+
+GroupAggregate  (cost=0.86..150165.81 rows=175992 width=50) (actual rows=420368 loops=1)
+  Group Key: a.title_id
+  ->  Merge Join  (cost=0.86..134905.89 rows=2700000 width=42) (actual rows=2700000 loops=1)
+        Merge Cond: ((a.title_id)::text = (b.tconst)::text)
+        ->  Index Only Scan using title_akas_pkey on title_akas a  (cost=0.43..82233.37 rows=2700000 width=10) (actual rows=2700000 loops=1)
+              Heap Fetches: 100
+        ->  Index Scan using title_basics_pkey on title_basics b  (cost=0.43..113991.49 rows=2700000 width=32) (actual rows=420368 loops=1)
+JIT:
+  Functions: 8
+  Options: Inlining false, Optimization false, Expressions true, Deforming true

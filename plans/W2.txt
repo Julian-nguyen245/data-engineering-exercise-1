@@ -1,0 +1,31 @@
+-- W2 (WHERE): NOT EXISTS thay cho NOT IN (subquery)
+
+-- CHẬM (1155.4 ms)
+SELECT b.tconst, b.primary_title
+FROM title_basics b
+WHERE b.title_type = 'tvSpecial' AND b.start_year = 1950
+  AND b.tconst NOT IN (SELECT a.title_id FROM title_akas a);
+
+Index Scan using idx_basics_type_year on title_basics b  (cost=0.43..1008882.41 rows=12 width=30) (actual rows=5 loops=1)
+  Index Cond: (((title_type)::text = 'tvSpecial'::text) AND (start_year = 1950))
+  Filter: (NOT (SubPlan 1))
+  Rows Removed by Filter: 1
+  SubPlan 1
+    ->  Materialize  (cost=0.00..80972.00 rows=2700000 width=10) (actual rows=2363182 loops=6)
+          ->  Seq Scan on title_akas a  (cost=0.00..54288.00 rows=2700000 width=10) (actual rows=2700000 loops=1)
+JIT:
+  Functions: 10
+  Options: Inlining true, Optimization true, Expressions true, Deforming true
+
+-- NHANH (0.3 ms)
+SELECT b.tconst, b.primary_title
+FROM title_basics b
+WHERE b.title_type = 'tvSpecial' AND b.start_year = 1950
+  AND NOT EXISTS (SELECT 1 FROM title_akas a WHERE a.title_id = b.tconst);
+
+Nested Loop Anti Join  (cost=0.86..96.31 rows=22 width=30) (actual rows=5 loops=1)
+  ->  Index Scan using idx_basics_type_year on title_basics b  (cost=0.43..79.35 rows=23 width=30) (actual rows=6 loops=1)
+        Index Cond: (((title_type)::text = 'tvSpecial'::text) AND (start_year = 1950))
+  ->  Index Only Scan using title_akas_pkey on title_akas a  (cost=0.43..4.87 rows=15 width=10) (actual rows=0 loops=6)
+        Index Cond: (title_id = (b.tconst)::text)
+        Heap Fetches: 0

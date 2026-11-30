@@ -1,0 +1,35 @@
+-- H2 (HAVING): Dùng hàm gộp sẵn có thay cho subquery tương quan
+
+-- CHẬM (1812.6 ms)
+SELECT a.title_id, count(*) AS n_akas
+FROM title_akas a
+GROUP BY a.title_id
+HAVING (SELECT count(*) FROM title_akas x WHERE x.title_id = a.title_id) >= 20;
+
+GroupAggregate  (cost=0.43..1636103.35 rows=58664 width=18) (actual rows=27007 loops=1)
+  Group Key: a.title_id
+  Filter: ((SubPlan 1) >= 20)
+  Rows Removed by Filter: 393361
+  ->  Index Only Scan using title_akas_pkey on title_akas a  (cost=0.43..82233.37 rows=2700000 width=10) (actual rows=2700000 loops=1)
+        Heap Fetches: 100
+  SubPlan 1
+    ->  Aggregate  (cost=8.73..8.74 rows=1 width=8) (actual rows=1 loops=420368)
+          ->  Index Only Scan using title_akas_pkey on title_akas x  (cost=0.43..8.69 rows=15 width=0) (actual rows=6 loops=420368)
+                Index Cond: (title_id = (a.title_id)::text)
+                Heap Fetches: 100
+JIT:
+  Functions: 9
+  Options: Inlining true, Optimization true, Expressions true, Deforming true
+
+-- NHANH (282.6 ms)
+SELECT a.title_id, count(*) AS n_akas
+FROM title_akas a
+GROUP BY a.title_id
+HAVING count(*) >= 20;
+
+GroupAggregate  (cost=0.43..97933.27 rows=58664 width=18) (actual rows=27007 loops=1)
+  Group Key: title_id
+  Filter: (count(*) >= 20)
+  Rows Removed by Filter: 393361
+  ->  Index Only Scan using title_akas_pkey on title_akas a  (cost=0.43..82233.37 rows=2700000 width=10) (actual rows=2700000 loops=1)
+        Heap Fetches: 100
